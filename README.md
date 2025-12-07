@@ -685,6 +685,51 @@ pytest tests/ --cov=src --cov-report=html
 - Ray Tune
 - XGBoost
 
+---
+
+## Overfitting Prevention
+
+### Required Tests
+- Nested cross-validation for unbiased evaluation
+- Holdout set for final model selection
+- Search space boundary validation
+- Overfitting detection during NAS
+
+### Key Checks
+```python
+# CRITICAL: Nested CV for AutoML
+from sklearn.model_selection import cross_val_score, KFold
+
+# Outer CV: For unbiased performance estimate
+outer_cv = KFold(n_splits=5, shuffle=True, random_state=42)
+
+for train_idx, test_idx in outer_cv.split(X):
+    X_train, X_test = X[train_idx], X[test_idx]
+    y_train, y_test = y[train_idx], y[test_idx]
+
+    # Inner loop: AutoML searches on train only
+    automl.fit(X_train, y_train)  # Uses internal CV
+
+    # Evaluate on held-out test fold
+    score = automl.score(X_test, y_test)
+    outer_scores.append(score)
+
+# Final estimate is mean of outer folds
+final_score = np.mean(outer_scores)
+
+# Holdout set check
+train_score = automl.score(X_train, y_train)
+test_score = automl.score(X_holdout, y_holdout)
+gap = train_score - test_score
+assert gap < 0.10, f"AutoML overfitting: train={train_score:.3f}, test={test_score:.3f}"
+```
+
+### AutoML Overfitting Risks
+- Many models tried = selection bias
+- Simple CV leaks test information during search
+- Auto-generated features may not generalize
+- Always use nested CV or separate holdout
+
 ## Status
 
 **NOT STARTED**
